@@ -67,7 +67,7 @@ h3{font-size:1.25rem}
 .mtop{position:absolute;top:.7rem;inset-inline:.7rem;z-index:500}
 .ms{display:flex;align-items:center;gap:.4rem;background:#fff;border-radius:999px;padding:.3rem .3rem .3rem .8rem;box-shadow:0 3px 14px #0003}
 .ms input{flex:1;min-width:0;border:0;outline:0;padding:.45rem .3rem;background:none}
-.chips{display:flex;gap:.5rem;overflow-x:auto;padding:.6rem .1rem;scrollbar-width:none}
+.country-picker{display:flex;align-items:center;gap:.5rem;margin-top:.45rem;background:#fff;border-radius:14px;padding:.35rem .65rem;box-shadow:0 2px 8px #0002}.country-picker label{white-space:nowrap;font-size:.88rem;font-weight:700;color:var(--green)}.country-picker select{flex:1;min-width:0;border:0;outline:0;background:transparent;padding:.35rem;color:var(--ink);font:inherit}.chips{display:flex;gap:.5rem;overflow-x:auto;padding:.6rem .1rem;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .map-area-btn{display:none;margin:.1rem auto 0;border:0;border-radius:999px;background:var(--saffron);color:var(--deep);font-weight:700;padding:.45rem 1rem;box-shadow:0 2px 8px #0003}
 .map-area-btn.show{display:block}
@@ -162,6 +162,10 @@ input.t{width:100%;border:2px solid var(--ink);border-radius:12px;padding:.6rem 
       <span>🔎</span>
       <input id="mapSearch" placeholder="ابحث هنا عن الأماكن" aria-label="بحث في الخريطة">
       <button class="btn" onclick="searchFromMap()">بحث</button>
+    </div>
+    <div class="country-picker">
+      <label for="countrySelect">🌍 الدولة</label>
+      <select id="countrySelect" aria-label="اختر دولة البحث"></select>
     </div>
     <div class="chips" id="chips"></div>
     <button id="searchMapArea" class="map-area-btn" onclick="searchCurrentMapArea()">ابحث في هذه المنطقة</button>
@@ -267,6 +271,9 @@ var map=null;
 var pos=null;
 var countryCode=null;
 var countryName=null;
+var selectedCountryCode=store.get("countryCode","SA");
+var selectedCountryName="المملكة العربية السعودية";
+var countryAreaCache={};
 var layer=null;
 var meMarker=null;
 var routeLayer=null;
@@ -430,32 +437,76 @@ function say(t){
 }
 
 /* تحديد البلد */
+var COUNTRY_CODES=("AF AL DZ AS AD AO AI AQ AG AR AM AW AU AT AZ BS BH BD BB BY BE BZ BJ BM BT BO BQ BA BW BV BR IO BN BG BF BI CV KH CM CA KY CF TD CL CN CX CC CO KM CG CD CK CR CI HR CU CW CY CZ DK DJ DM DO EC EG SV GQ ER EE SZ ET FK FO FJ FI FR GF PF TF GA GM GE DE GH GI GR GL GD GP GU GT GG GN GW GY HT HM VA HN HK HU IS IN ID IR IQ IE IM IL IT JM JP JE JO KZ KE KI KP KR KW KG LA LV LB LS LR LY LI LT LU MO MG MW MY MV ML MT MH MQ MR MU YT MX FM MD MC MN ME MS MA MZ MM NA NR NP NL NC NZ NI NE NG NU NF MK MP NO OM PK PW PS PA PG PY PE PH PN PL PT PR QA RE RO RU RW BL SH KN LC MF PM VC WS SM ST SA SN RS SC SL SG SX SK SI SB SO ZA GS SS ES LK SD SR SJ SE CH SY TW TJ TZ TH TL TG TK TO TT TN TR TM TC TV UG UA AE GB US UM UY UZ VU VE VN VG VI WF EH YE ZM ZW AX") .split()
+
+function setupCountryPicker(){
+  var select=$("countrySelect");
+  if(!select)return;
+  var names=new Intl.DisplayNames(["ar"],{type:"region"});
+  COUNTRY_CODES.forEach(function(code){
+    var option=el("option",null,names.of(code)||code);
+    option.value=code;
+    select.appendChild(option);
+  });
+  if(!COUNTRY_CODES.includes(selectedCountryCode))selectedCountryCode="SA";
+  select.value=selectedCountryCode;
+  selectedCountryName=names.of(selectedCountryCode)||"السعودية";
+  select.addEventListener("change",function(){
+    selectedCountryCode=select.value;
+    selectedCountryName=names.of(selectedCountryCode)||selectedCountryCode;
+    store.set("countryCode",selectedCountryCode);
+    countryAreaCache={};
+    searchAreaOverride=null;
+    countryCode=selectedCountryCode;
+    countryName=selectedCountryName;
+    setCountry("دولة البحث: "+selectedCountryName);
+    if(map){
+      say("جارٍ الانتقال إلى "+selectedCountryName+"...");
+      getCountryArea().then(function(scope){
+        var b=scope.bounds;
+        if(b){
+          ignoreMapMove=true;
+          map.fitBounds(b,{padding:[35,35],maxZoom:8});
+          setTimeout(function(){ignoreMapMove=false},500);
+        }
+        places=[];draw(false);
+        say("الدولة المحددة: "+selectedCountryName+". ابحث الآن داخلها.");
+        mapWasMoved=false;
+        $("searchMapArea").classList.remove("show");
+      }).catch(function(){say("تم اختيار "+selectedCountryName+". يمكنك البحث داخلها الآن.")});
+    }
+  });
+}
+
 async function init(){
   renderHome();
+  setupCountryPicker();
+  countryCode=selectedCountryCode;
+  countryName=selectedCountryName;
+  setCountry("دولة البحث: "+selectedCountryName);
 
   try{
     await getPos();
-
     var r=await fetch(
       "https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&accept-language=ar&lat="+
       pos.lat+"&lon="+pos.lon
     );
-
     var d=await r.json();
-
-    countryCode=(
-      d.address&&d.address.country_code
-        ?d.address.country_code:""
-    ).toUpperCase();
-
-    countryName=d.address&&d.address.country
-      ?d.address.country:null;
-
-    setCountry(
-      countryName?"بلدك: "+countryName:"حدد المكان في البحث"
-    );
+    var detectedCode=(d.address&&d.address.country_code?d.address.country_code:"").toUpperCase();
+    if(detectedCode&&COUNTRY_CODES.includes(detectedCode)){
+      countryCode=detectedCode;
+      countryName=d.address.country||selectedCountryName;
+      // لا نغيّر اختيار المستخدم المحفوظ مسبقًا؛ نضبط السعودية افتراضيًا فقط.
+      if(!store.get("countryCode",null)){
+        selectedCountryCode=detectedCode;
+        selectedCountryName=countryName;
+        $("countrySelect").value=detectedCode;
+        store.set("countryCode",detectedCode);
+      }
+    }
+    setCountry("دولة البحث: "+selectedCountryName);
   }catch(e){
-    setCountry("اسمح بالموقع أو اكتب اسم المدينة في البحث");
+    setCountry("دولة البحث: "+selectedCountryName);
   }
 }
 
@@ -647,12 +698,31 @@ async function overpass(query){
 
 /* تحديد نطاق البحث */
 async function geocodePlace(query){
-  var url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&addressdetails=1&accept-language=ar&q="+encodeURIComponent(query);
+  var url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&addressdetails=1&accept-language=ar&countrycodes="+
+    encodeURIComponent(selectedCountryCode)+"&q="+encodeURIComponent(query);
   var response=await fetch(url,{headers:{"Accept":"application/json"}});
   if(!response.ok)throw new Error("تعذر البحث عن المنطقة");
   var data=await response.json();
-  if(!data.length)throw new Error("لم يتم العثور على المنطقة التي كتبتها");
+  if(!data.length)throw new Error("لم يتم العثور على «"+query+"» داخل "+selectedCountryName+". غيّر الدولة من القائمة إذا كنت تقصد مكانًا في دولة أخرى.");
   return data;
+}
+
+async function getCountryArea(){
+  if(countryAreaCache[selectedCountryCode])return countryAreaCache[selectedCountryCode];
+  var url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&accept-language=ar&featuretype=country&countrycodes="+
+    encodeURIComponent(selectedCountryCode)+"&q="+encodeURIComponent(selectedCountryName);
+  var response=await fetch(url,{headers:{"Accept":"application/json"}});
+  if(!response.ok)throw new Error("تعذر تحديد حدود الدولة");
+  var data=await response.json();
+  if(!data.length)throw new Error("تعذر تحديد حدود الدولة المختارة");
+  var item=data[0], area=null;
+  if(item.osm_type==="relation"&&item.osm_id)area="(area:"+(Number(item.osm_id)+3600000000)+")";
+  var b=item.boundingbox;
+  var bounds=b&&b.length===4?[[Number(b[0]),Number(b[2])],[Number(b[1]),Number(b[3])]]:null;
+  var result={area:area|| (b?"("+b[0]+","+b[2]+","+b[1]+","+b[3]+")":null),bounds:bounds,scope:selectedCountryName};
+  if(!result.area)throw new Error("حدود الدولة غير متاحة");
+  countryAreaCache[selectedCountryCode]=result;
+  return result;
 }
 
 function bboxArea(bounds){
@@ -673,18 +743,22 @@ async function getSearchArea(parsed){
     var b=chosen.boundingbox;
     if(b&&b.length===4){
       var bounds=[[Number(b[0]),Number(b[2])],[Number(b[1]),Number(b[3])]];
+      ignoreMapMove=true;
       map.fitBounds(bounds,{padding:[35,35],maxZoom:14});
+      setTimeout(function(){ignoreMapMove=false},500);
       return{area:"("+b[0]+","+b[2]+","+b[1]+","+b[3]+")",scope:chosen.display_name};
     }
     map.setView([Number(chosen.lat),Number(chosen.lon)],13);
     return{area:"(around:12000,"+chosen.lat+","+chosen.lon+")",scope:chosen.display_name};
   }
 
-  if(pos){
-    return{area:"(around:15000,"+pos.lat+","+pos.lon+")",scope:"محيط موقعك ضمن 15 كم"};
+  var countryScope=await getCountryArea();
+  if(countryScope.bounds){
+    ignoreMapMove=true;
+    map.fitBounds(countryScope.bounds,{padding:[35,35],maxZoom:8});
+    setTimeout(function(){ignoreMapMove=false},500);
   }
-
-  return{area:bboxArea(map.getBounds()),scope:"المنطقة الظاهرة على الخريطة"};
+  return{area:countryScope.area,scope:countryScope.scope};
 }
 
 /* بناء استعلام البحث */
@@ -805,7 +879,7 @@ async function searchPlaces(category,raw){
   }catch(e){
     console.error(e);
     say(
-      e.message==="لم يتم العثور على المكان المحدد"
+      e.message&&e.message.indexOf("داخل ")!==-1
         ?e.message
         :"تعذر جلب النتائج. قد يكون خادم البحث مزدحمًا، حاول بعد قليل."
     );
@@ -888,6 +962,7 @@ function pick(p){
   backTo="mapPage";
   details(p);
 }
+
 
 /* البحث داخل حدود الخريطة الحالية */
 async function searchCurrentMapArea(){
