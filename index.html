@@ -1,0 +1,680 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f5c42">
+<title>دَرْب | DARB</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@500;700&family=IBM+Plex+Sans+Arabic:wght@400;500;700&display=swap" rel="stylesheet">
+
+<style>
+:root{--ink:#16302a;--green:#1f5c42;--deep:#123a2b;--saffron:#e0a43a;--clay:#c4572e;--sand:#f1e7d0;--paper:#fbf7ee;--line:#e4d9bf;--muted:#6b7a70}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;height:100dvh;background:var(--paper);color:var(--ink);font-family:"IBM Plex Sans Arabic",Arial,sans-serif;line-height:1.7}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--saffron);outline-offset:2px}
+
+/* شاشة الترحيب */
+#splash{
+  position:fixed;
+  inset:0;
+  z-index:99999;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  background:linear-gradient(145deg,#123a2b,#1f5c42);
+  color:var(--sand);
+  opacity:1;
+  visibility:visible;
+  transition:opacity .3s ease,visibility .3s ease;
+}
+#splash.hide{
+  opacity:0;
+  visibility:hidden;
+  pointer-events:none;
+}
+.splash-logo{
+  font-family:"Reem Kufi",sans-serif;
+  font-size:clamp(3.5rem,15vw,5.5rem);
+  font-weight:700;
+  line-height:1.2;
+  color:var(--saffron);
+}
+.splash-en{
+  font-family:Arial,sans-serif;
+  font-size:1rem;
+  letter-spacing:.45em;
+  margin-top:.5rem;
+  color:var(--sand);
+}
+.splash-line{
+  width:45px;
+  height:3px;
+  border-radius:9px;
+  background:var(--saffron);
+  margin:1.5rem 0 .8rem;
+}
+.splash-text{
+  margin:0;
+  font-size:.95rem;
+  color:var(--sand);
+}
+
+header{display:flex;align-items:center;justify-content:space-between;padding:.5rem 1rem;padding-top:calc(.5rem + env(safe-area-inset-top));background:var(--paper);border-bottom:1px solid var(--line)}
+.logo{font-family:"Reem Kufi",sans-serif;font-weight:700;font-size:1.7rem;color:var(--green);line-height:1}
+.logo small{font-family:Arial;font-size:.6rem;letter-spacing:.25em;color:var(--saffron);margin-inline-start:.4rem}
+.btn{background:var(--green);color:#fff;border:0;padding:.65rem 1.2rem;border-radius:999px;font-weight:500}
+.btn.soft{background:var(--sand);color:var(--green)}
+.btn.warn{background:none;color:var(--clay);padding:.3rem .6rem}
+main{flex:1;min-height:0;position:relative}
+.page{display:none;height:100%;overflow-y:auto}
+.page.active{display:block}
+.in{max-width:900px;margin:0 auto;padding:0 1rem 1.5rem}
+h2,h3{font-family:"Reem Kufi",sans-serif;margin:1.3rem 0 .6rem}
+h2{font-size:1.6rem}
+h3{font-size:1.25rem}
+.muted{color:var(--muted);font-size:.9rem}
+
+/* الرئيسية */
+.hero{position:relative;overflow:hidden;background:var(--deep);color:var(--sand);border-radius:0 0 28px 28px;padding:2rem 1.25rem 1.6rem;margin:0 -1rem}
+.hero svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.hero .topo{fill:none;stroke:#fff;stroke-opacity:.07}
+.hero .way{fill:none;stroke:var(--saffron);stroke-width:3;stroke-linecap:round;stroke-dasharray:2 11}
+.hero>*:not(svg){position:relative}
+.hero h1{font-family:"Reem Kufi",sans-serif;font-size:clamp(3.4rem,15vw,5.5rem);line-height:1.1;margin:0}
+.hero p{margin:.3rem 0 .8rem;max-width:28ch;font-size:1.1rem}
+.hero .st{display:inline-block;background:#ffffff1f;padding:.15rem .8rem;border-radius:999px;font-size:.85rem}
+.search{display:flex;gap:.4rem;background:#fff;border:2px solid var(--ink);border-radius:999px;padding:.3rem;margin:-1.5rem 0 0;position:relative}
+.search input{flex:1;min-width:0;border:0;outline:0;background:none;padding:.4rem .9rem}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.cat{background:#fff;border:2px solid var(--line);border-radius:18px 18px 18px 4px;padding:.8rem .3rem;text-align:center;transition:border-color .15s}
+.cat:hover{border-color:var(--green)}
+.cat span{display:block;font-size:1.7rem}
+.rec{display:flex;flex-wrap:wrap;gap:.4rem}
+.rc{background:var(--sand);border:0;border-radius:999px;padding:.2rem .9rem}
+
+/* الخريطة */
+#mapPage.active{overflow:hidden}
+#map{position:absolute;inset:0;z-index:1;background:var(--sand)}
+#map .leaflet-tile-pane{filter:sepia(.2) saturate(.8) hue-rotate(-10deg)}
+#map.sat .leaflet-tile-pane{filter:none}
+.mtop{position:absolute;top:.7rem;inset-inline:.7rem;z-index:500}
+.ms{display:flex;align-items:center;gap:.4rem;background:#fff;border-radius:999px;padding:.3rem .3rem .3rem .8rem;box-shadow:0 3px 14px #0003}
+.ms input{flex:1;min-width:0;border:0;outline:0;padding:.45rem .3rem;background:none}
+.chips{display:flex;gap:.5rem;overflow-x:auto;padding:.6rem .1rem;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:0;background:#fff;border-radius:999px;padding:.4rem .9rem;box-shadow:0 2px 8px #0003}
+.chip.on{background:var(--green);color:#fff}
+.mctl{position:absolute;inset-inline-start:.7rem;bottom:calc(42% + 1rem);z-index:500;display:flex;flex-direction:column;gap:.5rem}
+.mctl button{width:2.8rem;height:2.8rem;border:0;border-radius:50%;background:#fff;box-shadow:0 2px 10px #0004;font-size:1.2rem}
+.sheet{position:absolute;z-index:600;inset-inline:0;bottom:0;background:var(--paper);border-radius:24px 24px 0 0;box-shadow:0 -4px 18px #0003;padding:.5rem 1rem 1rem;max-height:42%;overflow-y:auto}
+.sheet.big{max-height:75%}
+.hd{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto .5rem;cursor:pointer}
+.sheet h3{margin:.2rem 0}
+.res{display:flex;gap:.7rem;align-items:center;border-top:1px solid var(--line);padding:.7rem 0;cursor:pointer}
+.ico{flex:none;width:2.8rem;height:2.8rem;border-radius:14px 14px 14px 3px;background:var(--sand);display:grid;place-items:center;font-size:1.3rem}
+.res b{display:block}
+.res small{color:var(--muted)}
+.pin{width:34px;height:34px;border-radius:50% 50% 50% 4px;background:var(--green);border:3px solid #fff;box-shadow:0 2px 8px #0005;display:grid;place-items:center;font-size:16px;transform:rotate(-45deg)}
+.pin i{font-style:normal;transform:rotate(45deg)}
+.pin.me{background:#2586f5;border-radius:50%;width:18px;height:18px}
+
+/* التفاصيل والحساب */
+.box{background:#fff;border:2px solid var(--line);border-radius:18px;padding:1rem 1.2rem;margin:.8rem 0}
+.box p{margin:.3rem 0}
+.modes{display:flex;gap:.5rem;margin:.8rem 0}
+.modes .btn{flex:1;padding-inline:.4rem}
+input.t{width:100%;border:2px solid var(--ink);border-radius:12px;padding:.6rem .9rem;background:#fff;margin:.4rem 0}
+
+/* التنقل */
+.bottom{display:grid;grid-template-columns:repeat(3,1fr);gap:.3rem;padding:.4rem .6rem calc(.4rem + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line)}
+.nv{border:0;background:none;color:var(--muted);border-radius:16px;padding:.3rem;font-size:.8rem}
+.nv span{display:block;font-size:1.3rem;line-height:1.3}
+.nv.on{background:var(--sand);color:var(--green);font-weight:700}
+@media (prefers-reduced-motion:no-preference){
+ .hero .way{animation:flow 14s linear infinite}
+ @keyframes flow{to{stroke-dashoffset:-260}}
+}
+</style>
+</head>
+
+<body>
+
+<!-- شاشة الترحيب -->
+<div id="splash">
+  <div class="splash-logo">دَرْب</div>
+  <div class="splash-en">DARB</div>
+  <div class="splash-line"></div>
+  <p class="splash-text">اكتشف العالم... طريقك يبدأ هنا</p>
+</div>
+
+<header>
+  <div class="logo">دَرْب<small>DARB</small></div>
+  <button class="btn soft" onclick="showPage('account')">حسابي 👤</button>
+</header>
+
+<main>
+<section id="home" class="page active"><div class="in">
+  <div class="hero">
+    <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g class="topo">
+        <ellipse cx="90" cy="80" rx="60" ry="34"/>
+        <ellipse cx="90" cy="80" rx="90" ry="52"/>
+        <ellipse cx="90" cy="80" rx="120" ry="70"/>
+        <ellipse cx="330" cy="220" rx="70" ry="40"/>
+        <ellipse cx="330" cy="220" rx="105" ry="60"/>
+      </g>
+      <path class="way" d="M390 20 C300 40 360 110 250 120 S120 160 170 210 S60 250 10 240"/>
+    </svg>
+    <h1>دَرْب</h1>
+    <p>كل طريق يبدأ من هنا. اكتشف الأماكن حولك.</p>
+    <span class="st" id="countryStatus">جارٍ تحديد بلدك...</span>
+  </div>
+
+  <div class="search">
+    <input id="homeSearch" placeholder="مطعم ياباني في جدة" aria-label="بحث">
+    <button class="btn" onclick="searchFromHome()">بحث</button>
+  </div>
+
+  <div id="greet" class="muted" style="margin-top:.6rem"></div>
+  <h3>التصنيفات</h3>
+  <div class="grid" id="cats"></div>
+  <div id="recWrap" hidden>
+    <h3>آخر عمليات البحث</h3>
+    <div class="rec" id="rec"></div>
+  </div>
+</div></section>
+
+<section id="mapPage" class="page">
+  <div id="map"></div>
+  <div class="mtop">
+    <div class="ms">
+      <span>🔎</span>
+      <input id="mapSearch" placeholder="ابحث هنا عن الأماكن" aria-label="بحث في الخريطة">
+      <button class="btn" onclick="searchFromMap()">بحث</button>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="mctl">
+    <button onclick="locateMe()" aria-label="موقعي">◎</button>
+    <button onclick="changeMapStyle()" aria-label="نوع الخريطة">🛰️</button>
+  </div>
+
+  <div class="sheet" id="sheet">
+    <div class="hd" onclick="toggleSheet()"></div>
+    <h3 id="sheetHeading">استكشف الأماكن</h3>
+    <div class="muted" id="mapMessage">ابحث عن مكان أو اختر تصنيفًا.</div>
+    <div id="mapResults"></div>
+  </div>
+</section>
+
+<section id="list" class="page"><div class="in">
+  <button class="btn soft" style="margin-top:1rem" onclick="showPage('home')">← الرئيسية</button>
+  <h2 id="listTitle"></h2>
+  <div class="muted" id="listMsg"></div>
+  <button class="btn" id="listMapBtn" style="margin:.7rem 0" hidden onclick="listOnMap()">🗺️ عرض على الخريطة</button>
+  <div id="listRes"></div>
+</div></section>
+
+<section id="details" class="page"><div class="in">
+  <button class="btn soft" style="margin-top:1rem" onclick="showPage(backTo)">← رجوع</button>
+  <div id="detailContent"></div>
+</div></section>
+
+<section id="account" class="page"><div class="in">
+  <h2>حسابي</h2>
+  <div class="box">
+    <b>اسمك</b>
+    <input class="t" id="nameIn" placeholder="اكتب اسمك" maxlength="30" aria-label="الاسم">
+    <button class="btn" onclick="saveName()">حفظ</button>
+    <p class="muted" id="accountCountry"></p>
+    <p class="muted">الحساب والمفضلة محفوظان على هذا الجهاز فقط.</p>
+  </div>
+  <h3>المفضلة</h3>
+  <div class="box" id="favList"></div>
+</div></section>
+</main>
+
+<nav class="bottom">
+  <button class="nv on" onclick="showPage('home')"><span>⌂</span>الرئيسية</button>
+  <button class="nv" onclick="showPage('mapPage')"><span>🗺️</span>الخريطة</button>
+  <button class="nv" onclick="showPage('account')"><span>👤</span>حسابي</button>
+</nav>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+
+/* تشغيل شاشة الترحيب لمدة 1.5 ثانية */
+setTimeout(function(){
+  var splash=document.getElementById('splash');
+  if(!splash)return;
+  splash.classList.add('hide');
+  setTimeout(function(){
+    if(splash.parentNode)splash.parentNode.removeChild(splash);
+  },350);
+},1500);
+
+var ENDPOINTS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"];
+var FILTERS={restaurant:'["amenity"="restaurant"]',cafe:'["amenity"="cafe"]',hotel:'["tourism"~"hotel|motel|guest_house|hostel"]',fuel:'["amenity"="fuel"]',park:'["leisure"="park"]',hospital:'["amenity"="hospital"]',pharmacy:'["amenity"="pharmacy"]',shopping:'["shop"]',rest:'["tourism"~"chalet|apartment"]'};
+var LABELS={restaurant:["🍽️","مطاعم"],cafe:["☕","مقاهي"],hotel:["🏨","فنادق"],fuel:["⛽","محطات"],park:["🌳","منتزهات"],hospital:["🏥","مستشفيات"],pharmacy:["💊","صيدليات"],shopping:["🛍️","تسوق"],rest:["🛏️","استراحات"]};
+var PAGES={home:0,list:0,mapPage:1,details:1,account:2};
+var backTo='mapPage',listPlaces=[],listKey=null;
+var map=null,pos=null,countryCode=null,countryName=null,layer=null,meMarker=null,routeLayer=null,tile=null,sat=false;
+var places=[],selected=null;
+
+function $(i){return document.getElementById(i)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+var store={get:function(k,d){try{var v=JSON.parse(localStorage.getItem('darb_'+k));return v==null?d:v}catch(e){return d}},set:function(k,v){try{localStorage.setItem('darb_'+k,JSON.stringify(v))}catch(e){}}};
+var favs=store.get('favs',[]),recents=store.get('rec',[]),uname=store.get('name','');
+
+/* التنقل */
+function showPage(id){
+  document.querySelectorAll('.page').forEach(function(p){p.classList.toggle('active',p.id===id)});
+  document.querySelectorAll('.nv').forEach(function(n,i){n.classList.toggle('on',i===PAGES[id])});
+  if(id==='mapPage')initMap();
+  if(id==='account')renderAccount();
+}
+
+/* الخريطة */
+function osmLayer(){return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'})}
+function initMap(){
+  if(!map){
+    map=L.map('map',{zoomControl:false}).setView([24,45],5);
+    tile=osmLayer().addTo(map);
+    L.control.zoom({position:'bottomright'}).addTo(map);
+    layer=L.layerGroup().addTo(map);
+    if(pos){map.setView([pos.lat,pos.lon],13);showMe()}
+  }
+  setTimeout(function(){map.invalidateSize()},150);
+}
+function getPos(){
+  return new Promise(function(ok,no){
+    if(!navigator.geolocation)return no();
+    navigator.geolocation.getCurrentPosition(function(p){pos={lat:p.coords.latitude,lon:p.coords.longitude};ok(pos)},no,{enableHighAccuracy:true,timeout:15000});
+  });
+}
+function locateMe(){
+  getPos().then(function(){initMap();map.setView([pos.lat,pos.lon],15);showMe()},function(){say('تعذر تحديد موقعك. تحقق من إذن الموقع.')});
+}
+function showMe(){
+  if(!map||!pos)return;
+  if(meMarker)map.removeLayer(meMarker);
+  meMarker=L.marker([pos.lat,pos.lon],{icon:L.divIcon({className:'',html:'<div class="pin me"></div>',iconSize:[18,18]})}).addTo(map);
+}
+function changeMapStyle(){
+  if(!map)return;
+  sat=!sat;
+  map.removeLayer(tile);
+  tile=sat?L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles © Esri'}):osmLayer();
+  tile.addTo(map);
+  $('map').classList.toggle('sat',sat);
+}
+function toggleSheet(){$('sheet').classList.toggle('big')}
+function say(t){$('mapMessage').textContent=t}
+
+/* الموقع والدولة */
+async function init(){
+  renderHome();
+  try{
+    await getPos();
+    var r=await fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=3&accept-language=ar&lat='+pos.lat+'&lon='+pos.lon);
+    var d=await r.json();
+    countryCode=((d.address&&d.address.country_code)||'').toUpperCase();
+    countryName=(d.address&&d.address.country)||null;
+    setCountry(countryName?'بلدك: '+countryName:'حدد المكان في البحث');
+  }catch(e){
+    setCountry('اسمح بالموقع أو اكتب اسم المدينة في البحث');
+  }
+}
+function setCountry(t){$('countryStatus').textContent=t;$('accountCountry').textContent=t}
+
+/* الرئيسية */
+function renderHome(){
+  var g=$('cats');
+  g.textContent='';
+  Object.keys(LABELS).forEach(function(k){
+    var b=el('button','cat');
+    b.appendChild(el('span',0,LABELS[k][0]));
+    b.appendChild(document.createTextNode(LABELS[k][1]));
+    b.onclick=function(){nearby(k)};
+    g.appendChild(b);
+  });
+  $('greet').textContent=uname?'أهلاً '+uname+'، وين وجهتك اليوم؟':'';
+  var r=$('rec');
+  r.textContent='';
+  $('recWrap').hidden=!recents.length;
+  recents.forEach(function(q){
+    var b=el('button','rc',q);
+    b.onclick=function(){$('homeSearch').value=q;searchFromHome()};
+    r.appendChild(b);
+  });
+}
+function go(id){showPage(id)}
+function searchFromHome(){
+  var q=$('homeSearch').value.trim();
+  if(!q)return;
+  go('mapPage');
+  $('mapSearch').value=q;
+  searchPlaces(null,q);
+}
+function searchFromMap(){
+  var q=$('mapSearch').value.trim();
+  if(q)searchPlaces(null,q);
+}
+var ch=$('chips');
+[['all','الكل']].concat(Object.keys(LABELS).slice(0,7).map(function(k){return[k,LABELS[k][0]+' '+LABELS[k][1]]})).forEach(function(c){
+  var b=el('button','chip'+(c[0]==='all'?' on':''),c[1]);
+  b.onclick=function(){
+    [].forEach.call(ch.children,function(x){x.classList.remove('on')});
+    b.classList.add('on');
+    $('sheetHeading').textContent=c[0]==='all'?'استكشف الأماكن':LABELS[c[0]][1];
+    searchPlaces(c[0]==='all'?null:c[0],'');
+  };
+  ch.appendChild(b);
+});
+
+/* البحث */
+function dist(a,b){
+  var r=function(x){return x*Math.PI/180},dl=r(b.lat-a.lat),dn=r(b.lon-a.lon);
+  var x=Math.sin(dl/2)*Math.sin(dl/2)+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dn/2)*Math.sin(dn/2);
+  return 6371*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));
+}
+function rx(s){return s.replace(/[.*+?^${}()|[\]\\"]/g,'\\$&')}
+function parseSearch(q){
+  var cu={'ياباني':'japanese','يابانية':'japanese','إيطالي':'italian','ايطالي':'italian','صيني':'chinese','هندي':'indian','تركي':'turkish','كوري':'korean','لبناني':'lebanese'},cuisine=null,k;
+  for(k in cu){
+    if(q.indexOf(k)>-1){
+      cuisine=cu[k];
+      q=q.replace(k,'').trim();
+      break;
+    }
+  }
+  var loc=null,m=q.match(/\s+في\s+(.+)$/);
+  if(m){loc=m[1].trim();q=q.slice(0,m.index).trim()}
+  ['مطعم','مطاعم','مقهى','مقاهي','فندق','فنادق','محطة','مستشفى','صيدلية','منتزه'].forEach(function(w){q=q.replace(w,' ').trim()});
+  return{q:q,cuisine:cuisine,location:loc};
+}
+async function overpass(q){
+  var last;
+  for(var i=0;i<ENDPOINTS.length;i++){
+    var c=new AbortController(),t=setTimeout(function(){c.abort()},28000);
+    try{
+      var r=await fetch(ENDPOINTS[i],{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:c.signal});
+      clearTimeout(t);
+      if(r.ok)return await r.json();
+      last=new Error('http');
+    }catch(e){
+      clearTimeout(t);
+      last=e;
+    }
+  }
+  throw last;
+}
+async function searchPlaces(category,raw){
+  initMap();
+  $('mapResults').textContent='';
+  say('جارٍ البحث عن الأماكن...');
+  try{
+    var p=parseSearch(raw||''),pre='',A,scope;
+    if(raw){
+      recents=[raw].concat(recents.filter(function(x){return x!==raw})).slice(0,5);
+      store.set('rec',recents);
+    }
+    if(p.location){
+      var g=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=ar&q='+encodeURIComponent(p.location));
+      var gd=await g.json();
+      if(!gd.length){say('ما لقينا المكان: '+p.location);return}
+      var b=gd[0].boundingbox;
+      A='('+b[0]+','+b[2]+','+b[1]+','+b[3]+')';
+      scope=gd[0].display_name;
+      map.fitBounds([[b[0],b[2]],[b[1],b[3]]]);
+    }else if(p.q&&countryCode){
+      pre='area["ISO3166-1"="'+countryCode+'"][admin_level=2]->.a;';
+      A='(area.a)';
+      scope=countryName||'بلدك';
+    }else if(map.getZoom()>=10){
+      var mb=map.getBounds();
+      A='('+mb.getSouth()+','+mb.getWest()+','+mb.getNorth()+','+mb.getEast()+')';
+      scope='المنطقة الظاهرة';
+    }else if(pos){
+      A='(around:5000,'+pos.lat+','+pos.lon+')';
+      scope='حولك (5 كم)';
+    }else{
+      say('قرّب الخريطة على المنطقة، أو اسمح بالموقع، أو اكتب مثل: مطعم في جدة.');
+      return;
+    }
+    var f=category&&FILTERS[category]?FILTERS[category]:(p.q?'[~"^(amenity|shop|tourism|leisure)$"~"."]':'["amenity"~"restaurant|cafe|fast_food"]');
+    if(p.cuisine)f+='["cuisine"~"'+p.cuisine+'",i]';
+    if(p.q)f+='["name"~"'+rx(p.q)+'",i]';
+    var q='[out:json][timeout:25];'+pre+'(node'+f+A+';way'+f+A+';);out center tags 120;';
+    var d=await overpass(q),seen={};
+    places=(d.elements||[]).map(function(e){
+      var t=e.tags||{};
+      return{id:e.type+e.id,name:t.name||t['name:ar']||'مكان بدون اسم',lat:e.lat!=null?e.lat:e.center&&e.center.lat,lon:e.lon!=null?e.lon:e.center&&e.center.lon,tags:t};
+    }).filter(function(x){
+      if(!x.lat||!x.lon||seen[x.id])return false;
+      seen[x.id]=1;
+      return true;
+    });
+    var ref=pos||{lat:map.getCenter().lat,lon:map.getCenter().lng};
+    places.forEach(function(x){x.km=dist(ref,x)});
+    places.sort(function(a,b){return a.km-b.km});
+    draw();
+    say(places.length?places.length+' نتيجة من OpenStreetMap ضمن '+scope+'. التغطية حسب البيانات المتاحة.':'ما لقينا نتائج ضمن '+scope+'.');
+    renderHome();
+  }catch(e){
+    say('تعذر جلب النتائج الآن. جرّب مرة ثانية بعد قليل.');
+  }
+}
+function kind(t){
+  var a=t.amenity,m=t.tourism;
+  if(a==='restaurant'||a==='fast_food')return['🍽️','مطعم'];
+  if(a==='cafe')return['☕','مقهى'];
+  if(a==='fuel')return['⛽','محطة وقود'];
+  if(a==='hospital')return['🏥','مستشفى'];
+  if(a==='pharmacy')return['💊','صيدلية'];
+  if(m)return['🏨','إقامة'];
+  if(t.leisure==='park')return['🌳','منتزه'];
+  if(t.shop)return['🛍️','محل'];
+  return['📍','مكان'];
+}
+function draw(){
+  layer.clearLayers();
+  var box=$('mapResults');
+  box.textContent='';
+  places.forEach(function(p){
+    var k=kind(p.tags);
+    var m=L.marker([p.lat,p.lon],{icon:L.divIcon({className:'',html:'<div class="pin"><i>'+k[0]+'</i></div>',iconSize:[34,34],iconAnchor:[6,34]})});
+    m.on('click',function(){pick(p)});
+    layer.addLayer(m);
+    var r=el('div','res');
+    r.appendChild(el('div','ico',k[0]));
+    var d=el('div');
+    d.appendChild(el('b',0,p.name));
+    d.appendChild(el('small',0,k[1]+' – '+p.km.toFixed(1)+' كم'));
+    r.appendChild(d);
+    r.onclick=function(){pick(p)};
+    box.appendChild(r);
+  });
+  if(places.length&&!(box.dataset.fit=='0')){
+    map.fitBounds(L.latLngBounds(places.map(function(p){return[p.lat,p.lon]})),{padding:[50,50],maxZoom:15});
+  }
+}
+function pick(p){selected=p;backTo='mapPage';details(p)}
+
+/* قائمة الأقرب لك */
+function fmt(km){return km<1?Math.round(km*1000)+' م':km.toFixed(1)+' كم'}
+async function nearby(key){
+  var lb=LABELS[key],res=$('listRes');
+  listKey=key;
+  listPlaces=[];
+  res.textContent='';
+  $('listMapBtn').hidden=true;
+  $('listTitle').textContent=lb[0]+' '+lb[1]+' قريبة منك';
+  $('listMsg').textContent='جارٍ تحديد موقعك...';
+  showPage('list');
+  if(!pos){
+    try{await getPos();showMe()}
+    catch(e){
+      $('listMsg').textContent='اسمح بالموقع عشان نعرض لك الأقرب.';
+      var rb=el('button','btn','حاول مرة ثانية');
+      rb.onclick=function(){nearby(key)};
+      res.appendChild(rb);
+      return;
+    }
+  }
+  var radii=[3000,8000,20000],found=[];
+  try{
+    for(var i=0;i<radii.length;i++){
+      $('listMsg').textContent='جارٍ البحث ضمن '+(radii[i]/1000)+' كم منك...';
+      var A='(around:'+radii[i]+','+pos.lat+','+pos.lon+')',f=FILTERS[key];
+      var d=await overpass('[out:json][timeout:25];(node'+f+A+';way'+f+A+';);out center tags 100;'),seen={};
+      found=(d.elements||[]).map(function(e){
+        var t=e.tags||{};
+        return{id:e.type+e.id,name:t.name||t['name:ar']||'',lat:e.lat!=null?e.lat:e.center&&e.center.lat,lon:e.lon!=null?e.lon:e.center&&e.center.lon,tags:t};
+      }).filter(function(x){
+        if(!x.name||!x.lat||!x.lon||seen[x.id])return false;
+        seen[x.id]=1;
+        return true;
+      });
+      if(found.length>=10)break;
+    }
+  }catch(e){
+    $('listMsg').textContent='تعذر جلب النتائج الآن. جرّب مرة ثانية بعد قليل.';
+    return;
+  }
+  found.forEach(function(x){x.km=dist(pos,x)});
+  found.sort(function(a,b){return a.km-b.km});
+  listPlaces=found.slice(0,60);
+  if(!listPlaces.length){
+    $('listMsg').textContent='ما لقينا '+lb[1]+' مسجلة قريبة منك.';
+    return;
+  }
+  $('listMsg').textContent=listPlaces.length+' نتيجة مرتبة من الأقرب لموقعك. المصدر: OpenStreetMap.';
+  $('listMapBtn').hidden=false;
+  listPlaces.forEach(function(p){
+    var k=kind(p.tags),r=el('div','res');
+    r.appendChild(el('div','ico',k[0]));
+    var d=el('div');
+    d.appendChild(el('b',0,p.name));
+    d.appendChild(el('small',0,k[1]+' – '+fmt(p.km)));
+    r.appendChild(d);
+    r.onclick=function(){selected=p;backTo='list';details(p)};
+    res.appendChild(r);
+  });
+}
+function listOnMap(){
+  places=listPlaces;
+  showPage('mapPage');
+  setTimeout(function(){
+    map.invalidateSize();
+    draw();
+    $('sheetHeading').textContent=LABELS[listKey][1]+' قريبة';
+    say(places.length+' نتيجة مرتبة من الأقرب لموقعك.');
+  },250);
+}
+
+/* التفاصيل */
+function isFav(p){return favs.some(function(f){return f.id===p.id})}
+function details(p){
+  var t=p.tags,k=kind(t),c=$('detailContent');
+  c.textContent='';
+  c.appendChild(el('h2',0,k[0]+' '+p.name));
+  var b=el('div','box');
+  var adr=[t['addr:street'],t['addr:city']].filter(Boolean).join('، ')||'غير متوفر';
+  b.appendChild(el('p',0,'النوع: '+k[1]));
+  b.appendChild(el('p',0,'العنوان: '+adr));
+  b.appendChild(el('p',0,'الهاتف: '+(t.phone||t['contact:phone']||'غير متوفر')));
+  b.appendChild(el('p',0,'ساعات العمل المسجلة: '+(t.opening_hours||'غير متوفرة')));
+  var w=t.website||t['contact:website'];
+  if(w&&/^https?:\/\//.test(w)){
+    var a=el('a',0,'الموقع الإلكتروني');
+    a.href=w;
+    a.target='_blank';
+    a.rel='noopener';
+    var pp=el('p');
+    pp.appendChild(a);
+    b.appendChild(pp);
+  }
+  b.appendChild(el('p','muted','المصدر: OpenStreetMap. الصور والتقييمات غير متوفرة.'));
+  c.appendChild(b);
+  var m=el('div','modes');
+  [['car','🚗 سيارة'],['bike','🚲 دراجة'],['foot','🚶 مشي']].forEach(function(x){
+    var bt=el('button','btn',x[1]);
+    bt.onclick=function(){routeTo(x[0])};
+    m.appendChild(bt);
+  });
+  c.appendChild(m);
+  var fb=el('button','btn soft',isFav(p)?'★ في المفضلة':'☆ أضف للمفضلة');
+  fb.onclick=function(){
+    toggleFav(p);
+    fb.textContent=isFav(p)?'★ في المفضلة':'☆ أضف للمفضلة';
+  };
+  c.appendChild(fb);
+  showPage('details');
+}
+async function routeTo(mode){
+  if(!selected)return;
+  showPage('mapPage');
+  if(!pos){
+    try{await getPos();showMe()}
+    catch(e){say('فعّل الموقع ثم اختر وسيلة التنقل من جديد.');return}
+  }
+  say('جارٍ حساب المسار...');
+  var prof={car:'routed-car',bike:'routed-bike',foot:'routed-foot'}[mode];
+  try{
+    var r=await fetch('https://routing.openstreetmap.de/'+prof+'/route/v1/driving/'+pos.lon+','+pos.lat+';'+selected.lon+','+selected.lat+'?overview=full&geometries=geojson');
+    var d=await r.json();
+    if(!d.routes||!d.routes.length)throw 0;
+    if(routeLayer)map.removeLayer(routeLayer);
+    routeLayer=L.geoJSON(d.routes[0].geometry,{style:{color:'#e0a43a',weight:7,opacity:.9}}).addTo(map);
+    map.fitBounds(routeLayer.getBounds(),{padding:[50,50]});
+    var rt=d.routes[0];
+    $('sheetHeading').textContent=selected.name;
+    say('المسافة: '+(rt.distance/1000).toFixed(1)+' كم. الوقت التقريبي: '+Math.round(rt.duration/60)+' دقيقة بدون ازدحام.');
+  }catch(e){
+    say('تعذر حساب المسار بهذه الوسيلة حاليًا.');
+  }
+}
+
+/* الحساب والمفضلة */
+function toggleFav(p){
+  var i=favs.findIndex(function(f){return f.id===p.id});
+  if(i>-1)favs.splice(i,1);
+  else favs.push({id:p.id,name:p.name,lat:p.lat,lon:p.lon,tags:p.tags});
+  store.set('favs',favs);
+}
+function saveName(){
+  uname=$('nameIn').value.trim();
+  store.set('name',uname);
+  renderHome();
+  renderAccount();
+}
+function renderAccount(){
+  $('nameIn').value=uname;
+  var l=$('favList');
+  l.textContent='';
+  if(!favs.length){
+    l.appendChild(el('span','muted','ما أضفت شي بعد. افتح أي مكان واضغط أضف للمفضلة.'));
+    return;
+  }
+  favs.forEach(function(f){
+    var r=el('div','fv'),n=el('button','btn soft',kind(f.tags)[0]+' '+f.name),x=el('button','btn warn','إزالة');
+    n.onclick=function(){selected=f;backTo='account';details(f)};
+    x.onclick=function(){toggleFav(f);renderAccount()};
+    r.appendChild(n);
+    r.appendChild(x);
+    l.appendChild(r);
+  });
+}
+
+init();
+</script>
+</body>
+</html>
